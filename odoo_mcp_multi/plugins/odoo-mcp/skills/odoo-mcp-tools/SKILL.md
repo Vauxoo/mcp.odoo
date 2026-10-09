@@ -354,6 +354,24 @@ Every JSON-2 call runs in its own transaction, so a client sequence of `create`/
 
 Reference: [Odoo External JSON-2 API](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html).
 
+**Posting HTML with `message_post`:** Odoo escapes a `str` body and shows the tags
+as plain text. To post HTML (a formatted chatter message or log note), pass
+`body_is_html: true` in `kwargs`. Use `subtype_xmlid: "mail.mt_note"` for an internal
+note and `partner_ids` to notify people.
+
+```python
+execute_kw(
+    model="project.task",
+    method="message_post",
+    args="[[42]]",
+    kwargs='{"body": "<p>Hello</p>", "body_is_html": true, "subtype_xmlid": "mail.mt_note"}',
+)
+```
+
+In Odoo module code (Python) you pass a `markupsafe.Markup` body instead; see
+[the `safe-message-post` skill](https://git.vauxoo.com/ai/agents-odoo/-/blob/main/skills/safe-message-post/SKILL.md).
+JSON has no `Markup` type, so `body_is_html` is the equivalent over the MCP.
+
 ---
 
 ### `list_models` — Discover Models

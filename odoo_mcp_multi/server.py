@@ -333,6 +333,10 @@ def execute_kw(
         - Confirm a sale order: model='sale.order', method='action_confirm', args='[[42]]'
         - Send an email: model='mail.mail', method='send', args='[[123]]'
         - Get default values: model='res.partner', method='default_get', args='[["name", "email"]]'
+        - Post an HTML (formatted) message: model='project.task', method='message_post',
+          args='[[record_id]]', kwargs='{"body": "<p>Hi</p>", "body_is_html": true,
+          "subtype_xmlid": "mail.mt_note"}'
+          (body_is_html keeps the HTML; without it it is escaped to plain text)
     """
     denied = _check_permission("execute_kw", profile, model=model, method=method)
     if denied:
