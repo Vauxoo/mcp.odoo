@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import importlib.metadata
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -1072,6 +1073,20 @@ AGENT_DIRS = {
     "hermes": "~/.hermes/skills",
 }
 
+
+def _agent_dir(agent: str) -> Path:
+    """Directory an agent reads skills or plugins from.
+
+    Hermes reads ``$HERMES_HOME/skills`` and falls back to ``~/.hermes`` only
+    when ``HERMES_HOME`` is unset; containers, services and Hermes profiles set
+    it, and a copy anywhere else is one that Hermes never loads.
+    """
+    hermes_home = os.environ.get("HERMES_HOME")
+    if agent == "hermes" and hermes_home:
+        return Path(hermes_home).expanduser() / "skills"
+    return Path(AGENT_DIRS[agent]).expanduser()
+
+
 # Agents whose target is a plugin tree (manifest + skills) instead of a
 # flat skills directory.
 PLUGIN_AGENTS = frozenset({"antigravity", "agy"})
@@ -1347,7 +1362,7 @@ def _install_plugin_or_skills(agent: str, force: bool, symlink: bool = False) ->
         click.secho(f"{CROSS} No skills found to install.", fg="red", err=True)
         sys.exit(1)
 
-    target_dir = Path(target_dir_str).expanduser()
+    target_dir = _agent_dir(agent)
 
     if agent == "claude":
         _migrate_claude_to_plugin(skills_dir, target_dir)
@@ -1424,7 +1439,7 @@ def _uninstall_plugin_or_skills(agent: str) -> None:
         click.secho(f"{CROSS} Unknown agent: {agent}", fg="red", err=True)
         sys.exit(1)
 
-    target_dir = Path(target_dir_str).expanduser()
+    target_dir = _agent_dir(agent)
 
     # The antigravity/agy target is a plugin directory owned entirely by
     # odoo-mcp, so it is removed as a whole, along with any flat skills a
@@ -1521,10 +1536,10 @@ def _copied_skill_targets() -> list[str]:
     marketplace plugin, so neither is listed.
     """
     targets, seen = [], set()
-    for agent, directory in AGENT_DIRS.items():
+    for agent in AGENT_DIRS:
         if agent == "claude":
             continue
-        base = Path(directory).expanduser()
+        base = _agent_dir(agent)
         marker = base / _get_plugin_dir().name if agent in PLUGIN_AGENTS else base / "odoo-mcp-cli"
         if marker in seen:
             continue

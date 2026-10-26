@@ -238,6 +238,11 @@ odoo-mcp plugins install claude               # migration helper: see section ab
 Supported agents: `antigravity`, `agy`, `agents`, `claude`, `codex`,
 `opencode`, `kimi`, `hermes`.
 
+`hermes` installs into `$HERMES_HOME/skills`, the directory Hermes reads,
+and into `~/.hermes/skills` only when `HERMES_HOME` is unset. Hermes Agent
+can also install the whole plugin, MCP server included: see the README,
+"Agent Plugins clients".
+
 `antigravity` and `agy` install the same full plugin into
 `~/.gemini/config/plugins/odoo-mcp`. Earlier releases installed `agy` as
 flat skills into `~/.gemini/config/skills`; plugin installs and

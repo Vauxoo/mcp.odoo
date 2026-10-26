@@ -525,6 +525,30 @@ def test_cli_plugins_uninstall_nothing_installed(tmp_path, monkeypatch):
     assert "Nothing to uninstall" in result.output
 
 
+def test_cli_plugins_install_hermes_defaults_to_home(tmp_path, monkeypatch):
+    """Without HERMES_HOME, Hermes reads ~/.hermes/skills."""
+    monkeypatch.setenv("HOME", str(tmp_path))
+    assert runner.invoke(main, ["plugins", "install", "hermes"]).exit_code == 0
+    assert (tmp_path / ".hermes" / "skills" / "odoo-mcp-cli" / "SKILL.md").is_file()
+
+
+def test_cli_plugins_install_hermes_follows_hermes_home(tmp_path, monkeypatch):
+    """Hermes reads $HERMES_HOME/skills, so the skills must land there.
+
+    Containers, services and Hermes profiles set HERMES_HOME; a copy in
+    ~/.hermes/skills is one that Hermes never loads.
+    """
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("HERMES_HOME", str(tmp_path / "hermes"))
+
+    assert runner.invoke(main, ["plugins", "install", "hermes"]).exit_code == 0
+    assert (tmp_path / "hermes" / "skills" / "odoo-mcp-cli" / "SKILL.md").is_file()
+    assert not (tmp_path / "home" / ".hermes").exists()
+
+    assert runner.invoke(main, ["plugins", "uninstall", "hermes"]).exit_code == 0
+    assert not (tmp_path / "hermes" / "skills" / "odoo-mcp-cli").exists()
+
+
 def test_bundled_skills_meet_cross_agent_contract():
     """Every packaged skill satisfies the strictest published frontmatter rules."""
     skills_dir = _get_skills_dir()

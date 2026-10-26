@@ -17,6 +17,17 @@ PUBLIC_HOST = "odoo-mcp.me1980.com"
 PUBLIC_URL = f"https://{PUBLIC_HOST}/mcp"
 
 
+@pytest.fixture(autouse=True)
+def _no_real_hermes_home(monkeypatch):
+    """`plugins install hermes` writes under $HERMES_HOME when it is set.
+
+    A suite run from a Hermes terminal inherits it, and every test that only
+    redirects HOME would then copy skills into the developer's real Hermes.
+    Tests that need it set it to a temporary directory themselves.
+    """
+    monkeypatch.delenv("HERMES_HOME", raising=False)
+
+
 @pytest.fixture
 def http_config(tmp_path):
     """A serve configuration backed by throwaway state."""

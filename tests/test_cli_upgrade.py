@@ -280,6 +280,21 @@ def test_upgrade_refreshes_every_copied_skill_directory_once(mock_run, mock_ctx,
 
 @patch("odoo_mcp_multi.cli._detect_install_context", return_value="pipx")
 @patch("odoo_mcp_multi.cli._run_upgrade_command")
+def test_upgrade_refreshes_the_hermes_copy_under_hermes_home(mock_run, mock_ctx, isolated_home, monkeypatch):
+    """The copy Hermes loads lives in $HERMES_HOME/skills when that is set."""
+    monkeypatch.setenv("HERMES_HOME", str(isolated_home / "hermes"))
+    _skill_copy(isolated_home / "hermes/skills/odoo-mcp-cli")
+    mock_run.return_value = (0, "upgraded package odoo-mcp-multi")
+
+    result = runner.invoke(main, ["upgrade"])
+
+    assert result.exit_code == 0, result.output
+    refreshes = [c for c in mock_run.call_args_list if c.args[0][1:4] == ["-m", "odoo_mcp_multi", "plugins"]]
+    assert [c.args[0][5] for c in refreshes] == ["hermes"]
+
+
+@patch("odoo_mcp_multi.cli._detect_install_context", return_value="pipx")
+@patch("odoo_mcp_multi.cli._run_upgrade_command")
 def test_a_failed_refresh_says_how_to_do_it_by_hand(mock_run, mock_ctx, isolated_home):
     _skill_copy(isolated_home / ".hermes/skills/odoo-mcp-cli")
     mock_run.side_effect = [(0, "upgraded package odoo-mcp-multi"), (1, "boom")]

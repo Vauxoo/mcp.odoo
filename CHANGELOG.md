@@ -31,6 +31,12 @@ Try: instala odoo-mcp en Hermes como plugin y muéstrame sus skills y el servido
 
 - The packaged `plugin.json` declares the Agent Plugins v1 `$schema` instead of Antigravity's. Agent Plugins clients reject any other value; Antigravity types the key as a free string and keeps loading the plugin.
 
+The packaged plugin is now an Agent Plugins v1 package, so Hermes Agent, VS Code, Cursor, Codex and OpenHands install the skills and the `odoo` MCP server in one step, and `odoo-mcp plugins install hermes` lands where Hermes reads.
+
+### Fixed
+
+- `odoo-mcp plugins install hermes`, `uninstall hermes` and the refresh after `odoo-mcp upgrade` use `$HERMES_HOME/skills` when `HERMES_HOME` is set, which is where Hermes reads skills; they used `~/.hermes/skills` unconditionally, a directory a Hermes with its own home (container, service, profile) never loads.
+
 ## [0.18.0] - 2026-10-07
 
 Read-only profiles are now read-only everywhere, CLI and `execute_kw` included, and `odoo-mcp upgrade` refreshes the skills copied for other agents.
