@@ -120,6 +120,24 @@ package first):
 If you previously ran `odoo-mcp plugins install claude`, run it again:
 it now offers to remove the old flat copies and prints these commands.
 
+### 3c. Agent Plugins clients: install as a plugin
+
+The package tree carries an [Agent Plugins v1](https://agent-plugins.org)
+plugin — `plugin.json`, `mcp.json` and the skills — at
+`odoo_mcp_multi/plugins/odoo-mcp`. Clients of that standard (Hermes Agent,
+VS Code, Cursor, Codex, OpenHands) install it from this repository's
+subdirectory and get the skills **and** the `odoo` MCP server in one step.
+Like Claude Code, the server runs `odoo-mcp run`, so install the package first.
+In Hermes Agent:
+
+```bash
+hermes plugins install "https://git.vauxoo.com/ai/mcp.odoo.git#odoo_mcp_multi/plugins/odoo-mcp"
+hermes plugins enable odoo-mcp
+```
+
+If that client already runs an `odoo` server you configured by hand (for
+example with `--profile`), keep one of the two.
+
 ## Installation
 
 Four installers work, and none is preferred: use the one you already have.

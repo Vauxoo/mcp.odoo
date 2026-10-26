@@ -33,8 +33,10 @@ know the class, and none of them should be "fixed":
 
 - `.claude-plugin/plugin.json` **declares a `version`**, written by
   `[[tool.bumpversion.files]]`. Every other hub is forbidden to carry that key.
-- There is **no root `plugin.json`** — the Antigravity manifest lives inside
-  the package tree, at `odoo_mcp_multi/plugins/odoo-mcp/plugin.json`.
+- There is **no root `plugin.json`** — the portable manifest lives inside
+  the package tree, at `odoo_mcp_multi/plugins/odoo-mcp/plugin.json`, next to
+  its `mcp.json`. It declares the Agent Plugins v1 `$schema` (Antigravity
+  accepts it too) and no `version`.
 - The repository is **not named `agents-<domain>`**, unlike every other hub. It
   is named after the package it publishes, and renaming it would break
   `pip install`, the PyPI project URL and every documented MCP configuration.

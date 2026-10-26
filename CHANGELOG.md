@@ -19,6 +19,18 @@ Try: borra los partners archivados de mi perfil de staging
 
 Try: cuántas tareas hay por etapa en mi perfil de Odoo 19, incluidas las archivadas
 
+The packaged plugin is now an Agent Plugins v1 package, so Hermes Agent, VS Code, Cursor, Codex and OpenHands install the skills and the `odoo` MCP server in one step.
+
+Try: instala odoo-mcp en Hermes como plugin y muéstrame sus skills y el servidor odoo
+
+### Added
+
+- `odoo_mcp_multi/plugins/odoo-mcp/mcp.json` declares the `odoo` server (`odoo-mcp run`, stdio) in the Agent Plugins v1 format, next to the packaged `plugin.json`; the wheel ships both.
+
+### Changed
+
+- The packaged `plugin.json` declares the Agent Plugins v1 `$schema` instead of Antigravity's. Agent Plugins clients reject any other value; Antigravity types the key as a free string and keeps loading the plugin.
+
 ## [0.18.0] - 2026-10-07
 
 Read-only profiles are now read-only everywhere, CLI and `execute_kw` included, and `odoo-mcp upgrade` refreshes the skills copied for other agents.

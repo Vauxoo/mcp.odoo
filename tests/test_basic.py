@@ -39,12 +39,51 @@ def test_changelog_release_contract():
     assert f"## [{__version__}]" in changelog
 
 
+AGENT_PLUGINS_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+AGENT_PLUGINS_MCP_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+
+
 def test_antigravity_manifest_is_schema_compliant():
-    """The Antigravity plugin.json allows only $schema, name and description."""
+    """The packaged plugin.json allows only $schema, name and description.
+
+    Antigravity's manifest schema is closed to any other key, so the same file
+    still loads there; its `$schema` is a free string to Antigravity.
+    """
     data = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
     assert set(data) <= {"$schema", "name", "description"}
     assert data["name"] == PLUGIN_DIR.name
     assert re.fullmatch(r"[a-zA-Z0-9-_]+", data["name"])
+
+
+def test_packaged_manifest_is_agent_plugins_v1():
+    """Agent Plugins clients reject any other `$schema` value.
+
+    Hermes Agent, VS Code, Cursor, Codex and OpenHands load a plugin only when
+    its manifest declares exactly this identifier. No `version`: the package
+    owns it, and `.claude-plugin/plugin.json` is the one manifest that mirrors it.
+    """
+    data = json.loads((PLUGIN_DIR / "plugin.json").read_text(encoding="utf-8"))
+    assert data["$schema"] == AGENT_PLUGINS_SCHEMA
+    assert "version" not in data
+    assert re.fullmatch(r"[a-z0-9]+(-[a-z0-9]+)*", data["name"])
+
+
+def test_packaged_mcp_json_declares_the_server():
+    """The packaged plugin ships its MCP server, as Agent Plugins v1 declares it.
+
+    The wheel carries mcp.json next to plugin.json (read from the installed
+    package, so this also proves the wheel ships it). The server is the same
+    `odoo-mcp run` the Claude Code manifest registers: installing the plugin
+    implies the package, so the console script is on PATH.
+    """
+    data = json.loads((PLUGIN_DIR / "mcp.json").read_text(encoding="utf-8"))
+    assert set(data) == {"$schema", "mcpServers"}
+    assert data["$schema"] == AGENT_PLUGINS_MCP_SCHEMA
+    assert data["mcpServers"] == {"odoo": {"type": "stdio", "command": "odoo-mcp", "args": ["run"]}}
+
+    claude = json.loads((REPO_ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    server = data["mcpServers"]["odoo"]
+    assert {"command": server["command"], "args": server["args"]} == claude["mcpServers"]["odoo"]
 
 
 def test_claude_plugin_manifest():

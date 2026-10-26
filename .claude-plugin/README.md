@@ -20,11 +20,23 @@ release. The package owns the version; the manifest mirrors it *because the
 same command writes both*, which is the one arrangement where a mirror cannot
 drift silently.
 
-**There is no root `plugin.json`.** The Antigravity manifest lives at
+**There is no root `plugin.json`.** The portable manifest lives at
 `odoo_mcp_multi/plugins/odoo-mcp/plugin.json`, inside the package tree, so it
 travels with the installed package. It is also the only manifest in the whole
 ecosystem that was schema-conformant before 2026-08-09: it declares `$schema`
 and carries nothing the closed Antigravity schema forbids.
+
+Since 0.19.0 that `$schema` is the Agent Plugins v1 identifier
+(`https://agent-plugins.org/schemas/1.0.0/plugin.schema.json`), and a sibling
+`mcp.json` declares the `odoo` server, so the same directory is a complete
+Agent Plugins package: Hermes Agent, VS Code, Cursor, Codex and OpenHands
+install it from `<repo>#odoo_mcp_multi/plugins/odoo-mcp`. Antigravity keeps
+loading it — its schema types `$schema` as a free string — and
+`odoo-mcp plugins install antigravity` copies `plugin.json` and the skills
+only, so that install never brings a second `odoo` server next to the one the
+user configured. This is the `mcp.json` that lama-su-architect BP-2026-08 §9.5
+leaves to this repository; the version still lives only in
+`.claude-plugin/plugin.json`.
 
 **The repository is not named `agents-<domain>`.** Every hub follows that
 pattern; this one is named after the package it publishes, because the package
