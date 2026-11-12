@@ -100,9 +100,10 @@ of reading the records and adding them up.
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `model` | string | *(required)* | Model name |
-| `groupby` | string | *(empty)* | Comma-separated groupby specs: a field, with an optional granularity for dates (`partner_id`, `date:month`). Empty returns one row with the totals |
-| `aggregates` | string | `__count` | Comma-separated `field:agg` (`sum`, `avg`, `min`, `max`, `count`, `count_distinct`) and/or `__count` |
+| `groupby` | string | *(empty)* | Comma-separated groupby specs: a field, or `field:granularity` for a date or datetime field, with `day`, `week`, `month`, `quarter` or `year` (`partner_id`, `date:month`). Empty returns one row with the totals |
+| `aggregates` | string | `__count` | Comma-separated `field:agg` (`sum`, `avg`, `min`, `max`, `count`, `count_distinct`) and/or `__count`. Only stored fields can be aggregated |
 | `domain` | string | `[]` | Search domain |
+| `having` | string | *(none)* | Domain over the aggregates, to keep only some groups (`[('amount_total:sum', '>', 1000)]`). Odoo 19+ only |
 | `order` | string | *(none)* | Sort over groupby specs or aggregates (`amount_total:sum desc`) |
 | `limit` | int | `80` | Maximum number of groups |
 | `offset` | int | `0` | Groups to skip |

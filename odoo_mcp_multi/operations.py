@@ -638,6 +638,7 @@ def op_read_group(
     groupby: str = "",
     aggregates: str = "__count",
     domain: str = "[]",
+    having: str = "",
     order: str = "",
     limit: int = 80,
     offset: int = 0,
@@ -662,6 +663,8 @@ def op_read_group(
         aggregates: Comma-separated aggregates as ``field:agg`` (sum, avg,
             min, max, count, count_distinct...) and/or ``__count``.
         domain: Search domain as string
+        having: Domain over the aggregates, to keep only some groups
+            (e.g., "[('amount:sum', '>', 1000)]"). Odoo 19+ only.
         order: Sort order over groupby specs or aggregates
         limit: Maximum number of groups (default: 80)
         offset: Number of groups to skip
@@ -686,7 +689,15 @@ def op_read_group(
     try:
         client = _get_client(profile)
         parsed_domain = parse_domain(domain)
-        if _server_major(client) >= 19:
+        parsed_having = parse_domain(having) if having else []
+        major = _server_major(client)
+        if parsed_having and major < 19:
+            return {
+                "success": False,
+                "error": "read_group 'having' needs Odoo 19+ (formatted_read_group); "
+                "on older servers filter the groups after reading them.",
+            }
+        if major >= 19:
             rows = client.execute_kw(
                 model,
                 "formatted_read_group",
@@ -695,6 +706,7 @@ def op_read_group(
                     "domain": parsed_domain,
                     "groupby": groupby_specs,
                     "aggregates": aggregate_specs,
+                    "having": parsed_having,
                     "offset": offset,
                     "limit": limit,
                     "order": order or None,

@@ -956,6 +956,9 @@ def cmd_search_count(model, domain, profile) -> None:
     help="Comma-separated aggregates as field:agg and/or __count (e.g., 'amount_total:sum,__count')",
 )
 @click.option("--domain", "-d", default="[]", help="Search domain as string (e.g., \"[('state','=','posted')]\")")
+@click.option(
+    "--having", default="", help="Domain over the aggregates, Odoo 19+ (e.g., \"[('amount_total:sum','>',1000)]\")"
+)
 @click.option("--order", default="", help="Sort order (e.g., 'amount_total:sum desc')")
 @click.option("--limit", "-l", default=80, type=int, help="Maximum number of groups (default: 80)")
 @click.option("--offset", default=0, type=int, help="Number of groups to skip")
@@ -968,9 +971,9 @@ def cmd_search_count(model, domain, profile) -> None:
     help="Output format: json (default), compact, table, html, or csv",
 )
 @click.option("--profile", "-p", default=None, help="Profile name to use")
-def cmd_read_group(model, groupby, aggregates, domain, order, limit, offset, fmt, profile) -> None:
+def cmd_read_group(model, groupby, aggregates, domain, having, order, limit, offset, fmt, profile) -> None:
     """Group records and compute aggregates without reading the records."""
-    _output(op_read_group(model, groupby, aggregates, domain, order, limit, offset, fmt, profile))
+    _output(op_read_group(model, groupby, aggregates, domain, having, order, limit, offset, fmt, profile))
 
 
 @main.command("write")

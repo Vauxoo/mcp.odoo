@@ -187,6 +187,7 @@ def read_group(
     groupby: str = "",
     aggregates: str = "__count",
     domain: Union[str, list] = "[]",
+    having: Union[str, list] = "",
     order: str = "",
     limit: int = 80,
     offset: int = 0,
@@ -201,11 +202,15 @@ def read_group(
 
     Args:
         model: Model name (e.g., 'account.move', 'sale.order')
-        groupby: Comma-separated groupby specs: a field, with an optional granularity for dates
-            (e.g., "partner_id" or "date:month,state"). Empty returns a single row with the totals.
+        groupby: Comma-separated groupby specs: a field, or 'field:granularity' for a date or datetime
+            field, with day, week, month, quarter or year (e.g., "partner_id" or "date:month,state").
+            Empty returns a single row with the totals.
         aggregates: Comma-separated aggregates as 'field:agg' (sum, avg, min, max, count, count_distinct)
-            and/or '__count' for the number of records (e.g., "amount_total:sum,__count"). Default: '__count'.
+            and/or '__count' for the number of records (e.g., "amount_total:sum,__count"). Only stored
+            fields can be aggregated. Default: '__count'.
         domain: Search domain as string (e.g., "[('state', '=', 'posted')]") or list
+        having: Domain over the aggregates, to keep only some groups (e.g., "[('amount_total:sum', '>', 1000)]").
+            Its fields must be among `aggregates`. Odoo 19+ only.
         order: Sort order over the groupby specs or aggregates (e.g., "amount_total:sum desc")
         limit: Maximum number of groups to return (default: 80). Page with the returned `next_offset`.
         offset: Number of groups to skip (default: 0)
@@ -220,7 +225,7 @@ def read_group(
     denied = _check_permission("search_read", profile)
     if denied:
         return denied
-    return _json(op_read_group(model, groupby, aggregates, domain, order, limit, offset, format, profile))
+    return _json(op_read_group(model, groupby, aggregates, domain, having, order, limit, offset, format, profile))
 
 
 def write(

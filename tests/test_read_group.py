@@ -43,7 +43,16 @@ def test_odoo_19_uses_formatted_read_group(mock_get_client):
     )
     mock_get_client.return_value = client
 
-    result = op_read_group("account.move", "partner_id", "amount:sum,__count", DOMAIN, "amount:sum desc", 10, 5)
+    result = op_read_group(
+        "account.move",
+        "partner_id",
+        "amount:sum,__count",
+        DOMAIN,
+        "[('amount:sum', '>', 10)]",
+        "amount:sum desc",
+        10,
+        5,
+    )
 
     client.execute_kw.assert_called_once_with(
         "account.move",
@@ -53,6 +62,7 @@ def test_odoo_19_uses_formatted_read_group(mock_get_client):
             "domain": [("state", "=", "posted")],
             "groupby": ["partner_id"],
             "aggregates": ["amount:sum", "__count"],
+            "having": [("amount:sum", ">", 10)],
             "offset": 5,
             "limit": 10,
             "order": "amount:sum desc",
@@ -96,6 +106,18 @@ def test_older_servers_use_read_group_with_the_same_row_keys(mock_get_client, ve
         },
     )
     assert result["groups"] == [{"partner_id": [7, "Azure"], "amount:sum": 30.0, "__count": 2}]
+
+
+@patch("odoo_mcp_multi.operations._get_client")
+def test_having_needs_formatted_read_group(mock_get_client):
+    """read_group has no `having`: on 17/18 it is refused instead of silently ignored."""
+    client = _client("18.0", [])
+    mock_get_client.return_value = client
+
+    result = op_read_group("account.move", "partner_id", "amount:sum", having="[('amount:sum', '>', 10)]")
+
+    assert result["success"] is False and "Odoo 19+" in result["error"]
+    client.execute_kw.assert_not_called()
 
 
 @patch("odoo_mcp_multi.operations._get_client")
@@ -160,7 +182,7 @@ async def test_tool_passes_through_and_is_read_only(mock_op):
     )
 
     assert json.loads(content[0].text)["count"] == 1
-    mock_op.assert_called_once_with("account.move", "state", "amount:sum", "[]", "", 80, 0, "json", "prod")
+    mock_op.assert_called_once_with("account.move", "state", "amount:sum", "[]", "", "", 80, 0, "json", "prod")
     tools = {t.name: t for t in await mcp.list_tools()}
     assert tools["read_group"].annotations.readOnlyHint is True
     assert tools["read_group"].inputSchema["required"] == ["model"]
@@ -176,7 +198,7 @@ def test_cli_read_group(mock_op):
     )
 
     assert result.exit_code == 0
-    mock_op.assert_called_once_with("account.move", "state", "amount:sum", "[]", "", 5, 0, "csv", None)
+    mock_op.assert_called_once_with("account.move", "state", "amount:sum", "[]", "", "", 5, 0, "csv", None)
 
 
 # ---------------------------------------------------------------------------

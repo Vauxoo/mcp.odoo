@@ -105,6 +105,7 @@ Odoo 17, 18 and 19+.
 | `--groupby` | `-g` | *(empty)* | Comma-separated groupby specs (`partner_id,date:month`); empty returns one row with the totals |
 | `--aggregates` | | `__count` | Comma-separated `field:agg` and/or `__count` |
 | `--domain` | `-d` | `[]` | Filter domain |
+| `--having` | | *(none)* | Domain over the aggregates, to keep only some groups. Odoo 19+ only |
 | `--order` | | *(none)* | Sort over groupby specs or aggregates |
 | `--limit` | `-l` | `80` | Maximum number of groups |
 | `--offset` | | `0` | Groups to skip |
