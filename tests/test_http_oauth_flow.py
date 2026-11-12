@@ -187,7 +187,7 @@ async def test_authenticated_client_can_list_every_tool(client):
     names = {tool["name"] for tool in _result(listing)["tools"]}
     assert "search_read" in names
     assert "create" in names
-    assert len(names) == 13
+    assert len(names) == 14
 
 
 async def test_refresh_rotates_the_token_pair(client):

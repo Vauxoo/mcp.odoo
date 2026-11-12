@@ -93,6 +93,29 @@ odoo-mcp search-read -m res.partner \
   -p prod
 ```
 
+### `read-group`
+
+Group records and compute aggregates on the server: one row per group
+instead of reading the records and adding them up. Same result keys on
+Odoo 17, 18 and 19+.
+
+| Flag | Short | Default | Description |
+|------|-------|---------|-------------|
+| `--model` | `-m` | *(required)* | Model name |
+| `--groupby` | `-g` | *(empty)* | Comma-separated groupby specs (`partner_id,date:month`); empty returns one row with the totals |
+| `--aggregates` | | `__count` | Comma-separated `field:agg` and/or `__count` |
+| `--domain` | `-d` | `[]` | Filter domain |
+| `--order` | | *(none)* | Sort over groupby specs or aggregates |
+| `--limit` | `-l` | `80` | Maximum number of groups |
+| `--offset` | | `0` | Groups to skip |
+| `--format` | `-F` | `json` | `json`, `compact`, `table`, `html` or `csv` |
+| `--profile` | `-p` | *(default)* | Profile to use |
+
+```bash
+odoo-mcp read-group -m account.move -g partner_id --aggregates "amount_total:sum,__count" \
+    -d "[('state', '=', 'posted')]" --order "amount_total:sum desc" -l 10
+```
+
 ### `write`
 
 ```bash

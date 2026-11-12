@@ -45,6 +45,7 @@ from odoo_mcp_multi.operations import (
     op_import_records,
     op_list_fields,
     op_list_models,
+    op_read_group,
     op_search_count,
     op_search_read,
     op_test_connection,
@@ -944,6 +945,32 @@ def cmd_search_read(model, domain, fields, limit, offset, order, fmt, profile) -
 def cmd_search_count(model, domain, profile) -> None:
     """Count records matching a domain without fetching data."""
     _output(op_search_count(model, domain, profile))
+
+
+@main.command("read-group")
+@click.option("--model", "-m", required=True, help="Model name (e.g., 'account.move')")
+@click.option("--groupby", "-g", default="", help="Comma-separated groupby specs (e.g., 'partner_id,date:month')")
+@click.option(
+    "--aggregates",
+    default="__count",
+    help="Comma-separated aggregates as field:agg and/or __count (e.g., 'amount_total:sum,__count')",
+)
+@click.option("--domain", "-d", default="[]", help="Search domain as string (e.g., \"[('state','=','posted')]\")")
+@click.option("--order", default="", help="Sort order (e.g., 'amount_total:sum desc')")
+@click.option("--limit", "-l", default=80, type=int, help="Maximum number of groups (default: 80)")
+@click.option("--offset", default=0, type=int, help="Number of groups to skip")
+@click.option(
+    "--format",
+    "-F",
+    "fmt",
+    default="json",
+    type=click.Choice(["json", "compact", "table", "html", "csv"], case_sensitive=False),
+    help="Output format: json (default), compact, table, html, or csv",
+)
+@click.option("--profile", "-p", default=None, help="Profile name to use")
+def cmd_read_group(model, groupby, aggregates, domain, order, limit, offset, fmt, profile) -> None:
+    """Group records and compute aggregates without reading the records."""
+    _output(op_read_group(model, groupby, aggregates, domain, order, limit, offset, fmt, profile))
 
 
 @main.command("write")

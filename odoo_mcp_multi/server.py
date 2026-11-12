@@ -29,6 +29,7 @@ from odoo_mcp_multi.operations import (
     op_list_fields,
     op_list_models,
     op_list_profiles,
+    op_read_group,
     op_search_count,
     op_search_read,
     op_unlink,
@@ -59,7 +60,7 @@ INSTRUCTIONS = (
     "and production-ready MCP server for Odoo, built by Nhomar Hernández at "
     "Vauxoo (https://vauxoo.com), an Odoo Gold Partner since 2009.\n\n"
     "This server exposes 12 tools for interacting with one or more Odoo "
-    "instances (multi-profile): search_read, write, unlink, create, export_records, "
+    "instances (multi-profile): search_read, read_group, write, unlink, create, export_records, "
     "import_records, execute_kw, list_models, list_fields, "
     "list_available_profiles, get_version, and get_financial_report.\n\n"
     "Tips:\n"
@@ -78,7 +79,9 @@ INSTRUCTIONS = (
     "reads; keep 'json' only when you must parse values programmatically.\n"
     "- Keep 'limit' small (default 25) and page with 'next_offset' rather than "
     "requesting large batches up front.\n"
-    "- Use the search_count tool to size a result set before a wide read."
+    "- Use the search_count tool to size a result set before a wide read.\n"
+    "- For totals and breakdowns use read_group: one row per group instead of "
+    "reading the records and adding them up."
 )
 
 
@@ -177,6 +180,47 @@ def search_count(
     if denied:
         return denied
     return _json(op_search_count(model, domain, profile))
+
+
+def read_group(
+    model: str,
+    groupby: str = "",
+    aggregates: str = "__count",
+    domain: Union[str, list] = "[]",
+    order: str = "",
+    limit: int = 80,
+    offset: int = 0,
+    format: str = "json",
+    profile: Optional[str] = None,
+) -> str:
+    """Group records and compute aggregates (count, sum, avg, min, max) on the server.
+
+    Use it for totals and breakdowns instead of a wide search_read: one row
+    per group, no records read. Works on Odoo 17, 18 and 19+ with the same
+    result keys. Allowed wherever search_read is allowed.
+
+    Args:
+        model: Model name (e.g., 'account.move', 'sale.order')
+        groupby: Comma-separated groupby specs: a field, with an optional granularity for dates
+            (e.g., "partner_id" or "date:month,state"). Empty returns a single row with the totals.
+        aggregates: Comma-separated aggregates as 'field:agg' (sum, avg, min, max, count, count_distinct)
+            and/or '__count' for the number of records (e.g., "amount_total:sum,__count"). Default: '__count'.
+        domain: Search domain as string (e.g., "[('state', '=', 'posted')]") or list
+        order: Sort order over the groupby specs or aggregates (e.g., "amount_total:sum desc")
+        limit: Maximum number of groups to return (default: 80). Page with the returned `next_offset`.
+        offset: Number of groups to skip (default: 0)
+        format: Response format — 'json' (default), 'compact', 'table', 'html', or 'csv'.
+        profile: Optional name of the Odoo profile to connect to. If not provided, uses the default profile.
+
+    Returns:
+        JSON with one row per group under 'groups' (json), 'headers'+'rows' (compact) or 'data'
+        (table/html/csv), plus count, limit, offset, has_more and next_offset. Each row carries the
+        groupby specs, the aggregates under their 'field:agg' name, and '__count'.
+    """
+    denied = _check_permission("search_read", profile)
+    if denied:
+        return denied
+    return _json(op_read_group(model, groupby, aggregates, domain, order, limit, offset, format, profile))
 
 
 def write(
@@ -466,6 +510,7 @@ _TOOLS: tuple[Callable[..., str], ...] = (
     list_available_profiles,
     search_read,
     search_count,
+    read_group,
     write,
     unlink,
     create,
@@ -488,6 +533,7 @@ _ANNOTATIONS: dict[str, ToolAnnotations] = {
     "list_available_profiles": _READ_ONLY,
     "search_read": _READ_ONLY,
     "search_count": _READ_ONLY,
+    "read_group": _READ_ONLY,
     "write": _DESTRUCTIVE,
     "unlink": _DESTRUCTIVE,
     "create": _ADDITIVE,

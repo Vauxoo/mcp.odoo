@@ -24,7 +24,14 @@ from odoo_mcp_multi.client import create_client, remote_ssl_message
 from odoo_mcp_multi.config import list_profiles, resolve_profile
 from odoo_mcp_multi.context import get_request_profile
 from odoo_mcp_multi.exceptions import OdooMethodNotFoundError, OdooSSLVerificationError
-from odoo_mcp_multi.parsers import normalize_url, parse_domain, parse_fields, parse_ids, parse_json_arg
+from odoo_mcp_multi.parsers import (
+    normalize_url,
+    parse_domain,
+    parse_fields,
+    parse_ids,
+    parse_json_arg,
+    parse_version,
+)
 from odoo_mcp_multi.version import get_server_version, validate_version_compatibility
 
 VALID_FORMATS = frozenset({"json", "compact", "table", "html", "csv"})
@@ -624,6 +631,141 @@ def op_search_count(
         return {"success": False, "error": f"search_count on '{model}' failed: {exc}"}
 
     return _with_warning({"success": True, "model": model, "count": count}, client)
+
+
+def op_read_group(
+    model: str,
+    groupby: str = "",
+    aggregates: str = "__count",
+    domain: str = "[]",
+    order: str = "",
+    limit: int = 80,
+    offset: int = 0,
+    format: str = "json",
+    profile: Optional[str] = None,
+) -> dict:
+    """Group records and compute aggregates on the server, without reading the records.
+
+    One row per group replaces a wide search_read summed by the agent. It is
+    a read, so it is gated by the ``search_read`` operation.
+
+    Odoo 19 deprecated ``read_group`` in favour of ``formatted_read_group``;
+    the right one is called for the server's version and the rows come back
+    with the same keys either way: each ``groupby`` spec, each aggregate as
+    ``field:agg``, and ``__count``.
+
+    Args:
+        model: Model name (e.g., 'account.move')
+        groupby: Comma-separated groupby specs, a field with an optional
+            granularity (e.g., "partner_id" or "date:month,state"). Empty
+            gives a single row with the totals.
+        aggregates: Comma-separated aggregates as ``field:agg`` (sum, avg,
+            min, max, count, count_distinct...) and/or ``__count``.
+        domain: Search domain as string
+        order: Sort order over groupby specs or aggregates
+        limit: Maximum number of groups (default: 80)
+        offset: Number of groups to skip
+        format: Response format: 'json' (default), 'compact', 'table', 'html', or 'csv'.
+        profile: Profile name to use
+
+    Returns:
+        Dict with groups/data, count, limit, offset, has_more, next_offset,
+        or an error dict with success=False for agent consumption.
+    """
+    denied = check_permission("search_read", profile)
+    if denied:
+        return denied
+    if format not in VALID_FORMATS:
+        return {
+            "success": False,
+            "error": f"Invalid format '{format}'. Valid formats: {sorted(VALID_FORMATS)}",
+        }
+
+    groupby_specs = parse_fields(groupby)
+    aggregate_specs = parse_fields(aggregates) or ["__count"]
+    try:
+        client = _get_client(profile)
+        parsed_domain = parse_domain(domain)
+        if _server_major(client) >= 19:
+            rows = client.execute_kw(
+                model,
+                "formatted_read_group",
+                [],
+                {
+                    "domain": parsed_domain,
+                    "groupby": groupby_specs,
+                    "aggregates": aggregate_specs,
+                    "offset": offset,
+                    "limit": limit,
+                    "order": order or None,
+                },
+            )
+        else:
+            rows = client.execute_kw(
+                model,
+                "read_group",
+                [],
+                {
+                    "domain": parsed_domain,
+                    "fields": [spec for spec in aggregate_specs if spec != "__count"],
+                    "groupby": groupby_specs,
+                    "offset": offset,
+                    "limit": limit,
+                    "orderby": order or False,
+                    "lazy": False,
+                },
+            )
+    except Exception as exc:
+        return {"success": False, "error": f"read_group on '{model}' failed: {exc}"}
+
+    groups = [_group_row(row, groupby_specs, aggregate_specs) for row in rows]
+    envelope = {
+        "count": len(groups),
+        "limit": limit,
+        "offset": offset,
+        # Odoo does not return the number of groups: a full page may have more.
+        "has_more": bool(limit) and len(groups) == limit,
+        "next_offset": offset + len(groups),
+        "format": format,
+    }
+
+    if format == "compact":
+        return _with_warning({**_format_compact(groups), **envelope}, client)
+    if format == "table":
+        return _with_warning({"data": _format_table(groups), **envelope}, client)
+    if format == "html":
+        return _with_warning({"data": _format_html(groups), **envelope}, client)
+    if format == "csv":
+        return _with_warning({"data": _format_csv(groups), **envelope}, client)
+    return _with_warning({"groups": groups, **envelope}, client)
+
+
+def _server_major(client: Any) -> int:
+    """Major version of the client's server, or 0 when it cannot be determined."""
+    try:
+        return parse_version(client.get_server_version())[0]
+    except Exception:
+        return 0
+
+
+def _group_row(row: dict, groupby_specs: list[str], aggregate_specs: list[str]) -> dict:
+    """Keep what was asked for in a read_group row, under the same keys on every version.
+
+    Odoo adds per-group helpers (``__domain``, ``__extra_domain``, ``__range``...)
+    that cost more tokens than the figures, and ``read_group`` names an
+    aggregate after its field (``amount``) where ``formatted_read_group``
+    keeps the spec (``amount:sum``).
+    """
+    clean = {spec: row[spec] for spec in groupby_specs if spec in row}
+    for spec in aggregate_specs:
+        field_name = spec.split(":")[0]
+        if spec in row:
+            clean[spec] = row[spec]
+        elif field_name in row and field_name not in groupby_specs:
+            clean[spec] = row[field_name]
+    if "__count" in row:
+        clean["__count"] = row["__count"]
+    return clean
 
 
 def op_write(

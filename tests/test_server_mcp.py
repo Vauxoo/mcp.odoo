@@ -36,6 +36,7 @@ EXPECTED_TOOLS = sorted(
         "list_available_profiles",
         "search_read",
         "search_count",
+        "read_group",
         "write",
         "unlink",
         "create",
@@ -52,9 +53,9 @@ EXPECTED_TOOLS = sorted(
 
 @pytest.mark.asyncio
 async def test_tool_count():
-    """The server must expose exactly 13 tools."""
+    """The server must expose exactly 14 tools."""
     tools = await mcp.list_tools()
-    assert len(tools) == 13
+    assert len(tools) == 14
 
 
 @pytest.mark.asyncio

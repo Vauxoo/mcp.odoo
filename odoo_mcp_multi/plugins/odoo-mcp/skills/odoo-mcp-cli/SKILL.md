@@ -240,6 +240,16 @@ size a result set before a wide `search-read`.
 odoo-mcp search-count -m res.partner -d "[('is_company', '=', True)]" -p prod
 ```
 
+### `read-group` — Totals and Breakdowns
+
+One row per group, computed by Odoo, instead of reading the records and
+adding them up. Same result keys on Odoo 17, 18 and 19+.
+
+```bash
+odoo-mcp read-group -m account.move -g partner_id --aggregates "amount_total:sum,__count" \
+    -d "[('state', '=', 'posted')]" --order "amount_total:sum desc" -l 10 -p prod
+```
+
 ### `search-read` — Query Records
 
 ```bash

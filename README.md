@@ -39,7 +39,7 @@ through `jq`, and automate workflows without writing Python.
 - **Multi-profile management** — store credentials for `prod`, `staging`, `dev` (or any name) and switch with `-p`
 - **Auto protocol detection** — XML-RPC (8.0+), JSON-RPC, JSON/2 REST (19.0+) selected automatically per profile
 - **Secure credential storage** — `~/.config/odoo-mcp/profiles.json` with Unix `600` permissions (owner-read-only)
-- **13 MCP tools** — `search_read`, `search_count`, `write`, `unlink`, `create`, `export_records`, `import_records`, `execute_kw`, `list_models`, `list_fields`, `list_available_profiles`, `get_version`, `get_financial_report`
+- **14 MCP tools** — `search_read`, `search_count`, `read_group`, `write`, `unlink`, `create`, `export_records`, `import_records`, `execute_kw`, `list_models`, `list_fields`, `list_available_profiles`, `get_version`, `get_financial_report`
 - **Full CLI parity** — every MCP tool works as a terminal command with JSON output, composable with `jq` and shell scripts
 - **One server for every session** — `odoo-mcp serve --auth local` serves every MCP client on a workstation from one process with your `profiles.json`, instead of one ~60 MiB process per session; loopback only, bearer token in a 0600 file next to `profiles.json` ([guide](docs/http-mode.md#local-mode-one-server-for-every-session-on-this-machine))
 - **Remote connector mode** — `odoo-mcp serve` exposes the same tools over HTTP with a built-in OAuth 2.1 server; each user signs in with their own Odoo credentials and every call runs under their own access rights ([guide](docs/http-mode.md))
@@ -274,6 +274,7 @@ All data commands support `--profile / -p` and output JSON for composability.
 |---------|-------------|
 | `odoo-mcp search-read -m MODEL` | Search and read records (`--domain`, `--fields`, `--limit`, `--offset`, `--order`, `--format`) |
 | `odoo-mcp search-count -m MODEL` | Count records matching a domain without fetching data |
+| `odoo-mcp read-group -m MODEL` | Group records and compute aggregates (`--groupby`, `--aggregates`, `--domain`, `--order`, `--limit`, `--format`) |
 | `odoo-mcp write -m MODEL -i IDS -v VALUES` | Update existing records |
 | `odoo-mcp unlink -m MODEL -i IDS` | Delete records |
 | `odoo-mcp create -m MODEL -v VALUES` | Create a new record |
@@ -352,6 +353,7 @@ Odoo environment dynamically.
 | `list_available_profiles` | Discover configured environments |
 | `search_read` | Query records with 5 output formats (json, compact, table, html, csv) |
 | `search_count` | Count records without fetching data (~100 bytes response) |
+| `read_group` | Totals and breakdowns: one row per group, computed by Odoo (17, 18 and 19+) |
 | `write` | Update values on existing records |
 | `unlink` | Delete records by ID |
 | `create` | Create new records in a model |

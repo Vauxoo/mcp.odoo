@@ -45,6 +45,8 @@ EXECUTE_KW_METHOD_OPERATIONS = {
     "search": Operation.SEARCH_READ.value,
     "read": Operation.SEARCH_READ.value,
     "search_count": Operation.SEARCH_COUNT.value,
+    "read_group": Operation.SEARCH_READ.value,
+    "formatted_read_group": Operation.SEARCH_READ.value,
     "write": Operation.WRITE.value,
     "unlink": Operation.UNLINK.value,
     "create": Operation.CREATE.value,

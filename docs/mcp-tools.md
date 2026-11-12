@@ -1,6 +1,6 @@
 # MCP Tools Reference
 
-Complete reference for the 13 MCP tools provided by `odoo-mcp-multi`.
+Complete reference for the 14 MCP tools provided by `odoo-mcp-multi`.
 
 !!! tip "When to use this"
     Use the MCP tools when interacting with Odoo via an AI client
@@ -89,6 +89,40 @@ a wide `search_read`.
 ```python
 search_count(model="account.move", domain="[('state', '=', 'posted')]")
 ```
+
+---
+
+## `read_group`
+
+Group records and compute aggregates on the server: one row per group instead
+of reading the records and adding them up.
+
+| Parameter | Type | Default | Description |
+|-----------|------|---------|-------------|
+| `model` | string | *(required)* | Model name |
+| `groupby` | string | *(empty)* | Comma-separated groupby specs: a field, with an optional granularity for dates (`partner_id`, `date:month`). Empty returns one row with the totals |
+| `aggregates` | string | `__count` | Comma-separated `field:agg` (`sum`, `avg`, `min`, `max`, `count`, `count_distinct`) and/or `__count` |
+| `domain` | string | `[]` | Search domain |
+| `order` | string | *(none)* | Sort over groupby specs or aggregates (`amount_total:sum desc`) |
+| `limit` | int | `80` | Maximum number of groups |
+| `offset` | int | `0` | Groups to skip |
+| `format` | string | `json` | `json`, `compact`, `table`, `html` or `csv` |
+| `profile` | string | *(default)* | Target profile |
+
+```python
+read_group(model="account.move", groupby="partner_id", aggregates="amount_total:sum,__count",
+           domain="[('state', '=', 'posted')]", order="amount_total:sum desc", limit=10)
+# -> {"groups": [{"partner_id": [7, "Azure Interior"], "amount_total:sum": 1234.5, "__count": 3}, ...],
+#     "count": 10, "limit": 10, "offset": 0, "has_more": true, "next_offset": 10, "format": "json"}
+```
+
+Each row carries the groupby specs, each aggregate under its `field:agg` name and
+`__count`, on Odoo 17, 18 and 19+ alike: the server's `formatted_read_group` is used
+on 19+ and `read_group` before. The value of a group is the server's own: a date
+group is a label on 17/18 (`"2026"`) and a `[start, label]` pair on 19+. Odoo does
+not report how many groups exist, so `has_more` is true when the page came back full.
+
+Allowed wherever `search_read` is allowed, and marked read-only.
 
 ---
 
