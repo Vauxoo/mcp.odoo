@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Every tool parameter now carries its description in the input schema. The text is read from the `Args:` block of the tool's docstring, so a client that shows or validates arguments one by one (the MCP inspector, a form, a model reading the schema) no longer gets 52 undescribed properties. Types, defaults and tool descriptions are unchanged.
+
 ## [0.19.0] - 2026-11-29
 
 - The `odoo-mcp-tools` skill and the `execute_kw` tool description show how to post an HTML chatter message with `message_post` and `body_is_html`, scoped to internal users on 17.0 and later, and point to `odoo-messaging` for older versions and portal users.

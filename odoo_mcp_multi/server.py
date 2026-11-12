@@ -8,12 +8,15 @@ when something goes wrong, so this layer is a pure pass-through.
 from __future__ import annotations
 
 import functools
+import inspect
 import json
-from typing import Any, Callable, Optional, Union
+import re
+from typing import Annotated, Any, Callable, Optional, Union, get_type_hints
 
 import anyio
 from mcp.server.fastmcp import FastMCP
 from mcp.types import ToolAnnotations
+from pydantic import Field
 
 from odoo_mcp_multi.operations import (
     check_permission,
@@ -387,6 +390,8 @@ def list_fields(
 
     Args:
         model: Model name (e.g., 'res.partner')
+        attributes: Comma-separated field attributes to return (e.g., "string,type"). Empty returns the
+            default set.
         format: Response format — 'json' (default), 'compact', 'table', 'html', or 'csv'.
         profile: Optional name of the Odoo profile to connect to. If not provided, uses the default profile.
 
@@ -496,6 +501,56 @@ _ANNOTATIONS: dict[str, ToolAnnotations] = {
 }
 
 
+_ARG_ENTRY = re.compile(r"^ {4}(\w+): (.+)$")
+
+
+def _arg_descriptions(fn: Callable[..., str]) -> dict[str, str]:
+    """Read the ``Args:`` block of a tool's docstring as ``{parameter: text}``.
+
+    An entry starts at the block's indentation with ``name: text``. Deeper
+    lines continue it: a ``- `` bullet keeps its own line, anything else is a
+    wrapped sentence and joins with a space. The block ends at the next
+    section header (``Returns:``, ``Examples:``).
+    """
+    descriptions: dict[str, str] = {}
+    current = None
+    in_args = False
+    for line in (inspect.getdoc(fn) or "").splitlines():
+        if not in_args:
+            in_args = line == "Args:"
+            continue
+        if line and not line.startswith(" "):
+            break
+        entry = _ARG_ENTRY.match(line)
+        if entry:
+            current = entry.group(1)
+            descriptions[current] = entry.group(2).strip()
+        elif current and line.strip():
+            text = line.strip()
+            descriptions[current] += ("\n" if text.startswith("- ") else " ") + text
+    return descriptions
+
+
+def _described_signature(fn: Callable[..., str]) -> inspect.Signature:
+    """Signature of ``fn`` carrying each ``Args:`` entry as the parameter's description.
+
+    FastMCP builds a tool's input schema from the signature and takes a
+    parameter's ``description`` only from a pydantic ``Field``; the docstring
+    reaches the client as the tool description, so on its own every property
+    arrives undescribed. Attaching the text here keeps the docstring as the
+    single place where a parameter is documented.
+    """
+    hints = get_type_hints(fn)
+    descriptions = _arg_descriptions(fn)
+    parameters = []
+    for name, parameter in inspect.signature(fn).parameters.items():
+        annotation = hints.get(name, parameter.annotation)
+        if name in descriptions:
+            annotation = Annotated[annotation, Field(description=descriptions[name])]
+        parameters.append(parameter.replace(annotation=annotation))
+    return inspect.Signature(parameters, return_annotation=hints.get("return", inspect.Signature.empty))
+
+
 def _threaded(fn: Callable[..., str]) -> Callable[..., Any]:
     """Wrap a blocking tool so it runs off the event loop.
 
@@ -506,14 +561,16 @@ def _threaded(fn: Callable[..., str]) -> Callable[..., Any]:
 
     ``anyio`` copies the current context into the worker, so the per-request
     Odoo credentials in :mod:`odoo_mcp_multi.context` survive the hop.
-    ``functools.wraps`` preserves the signature and docstring that FastMCP
-    turns into the tool's schema.
+    ``functools.wraps`` preserves the name and docstring that FastMCP turns
+    into the tool's schema; the signature is replaced by one that also carries
+    the parameter descriptions (see :func:`_described_signature`).
     """
 
     @functools.wraps(fn)
     async def wrapper(*args: Any, **kwargs: Any) -> str:
         return await anyio.to_thread.run_sync(functools.partial(fn, *args, **kwargs))
 
+    wrapper.__signature__ = _described_signature(fn)
     return wrapper
 
 

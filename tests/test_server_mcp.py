@@ -499,3 +499,49 @@ async def test_execute_kw_refuses_a_method_of_a_denied_operation(mock_op):
     assert data["success"] is False
     assert "res.partner.unlink" in data["error"]
     mock_op.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Parameter descriptions in the input schema
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.asyncio
+async def test_every_tool_parameter_is_described():
+    """A client reads each argument's meaning from the schema, not only from the docstring."""
+    missing = [
+        f"{tool.name}.{name}"
+        for tool in await mcp.list_tools()
+        for name, prop in tool.inputSchema["properties"].items()
+        if not prop.get("description")
+    ]
+    assert missing == []
+
+
+@pytest.mark.asyncio
+async def test_parameter_descriptions_come_from_the_docstring():
+    tools = {t.name: t.inputSchema["properties"] for t in await mcp.list_tools()}
+    assert tools["search_count"]["model"]["description"] == "Model name (e.g., 'res.partner', 'sale.order')"
+    # A wrapped sentence joins with a space; each bullet keeps its own line.
+    fields = tools["search_read"]["fields"]["description"]
+    assert fields.endswith("Strongly recommended — leaving this empty returns every field and adds a hint.")
+    formats = tools["search_read"]["format"]["description"].splitlines()
+    assert formats[0] == "Response data format. Choose based on your needs:"
+    assert [line.split(":")[0] for line in formats[1:]] == [
+        "- 'json' (default)",
+        "- 'compact'",
+        "- 'table'",
+        "- 'html'",
+        "- 'csv'",
+    ]
+    # The block stops at the next section: nothing of Returns/Examples leaks in.
+    assert "Returns" not in tools["execute_kw"]["profile"]["description"]
+
+
+@pytest.mark.asyncio
+async def test_parameter_descriptions_keep_types_and_defaults():
+    props = {t.name: t.inputSchema for t in await mcp.list_tools()}["search_read"]
+    assert props["required"] == ["model"]
+    assert props["properties"]["limit"]["type"] == "integer"
+    assert props["properties"]["limit"]["default"] == 25
+    assert props["properties"]["format"]["default"] == "json"
