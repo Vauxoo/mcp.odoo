@@ -22,6 +22,8 @@ Use this skill when interacting with any Odoo instance via an MCP client
 2. Use the `profile` parameter in any tool call to target a specific environment.
 3. If unsure of the model name, use `list_models` to search. If unsure of field names, use `list_fields`.
 4. Send calls that depend on each other one at a time, never in the same parallel batch (see Concurrent Tool Calls).
+5. For aggregate discovery, inspect the schema first, then prefer `search_count` or a grouped read (see JSON-2 below) over downloading business records. Report the profile, domain, user and `active_test` context with the result, because access rules and archived records change the numbers; a count by technical type does not prove that every row is a valid business record for the question asked.
+6. When designing agent access, distinguish this external MCP adapter, Odoo's JSON-2 API and a native Odoo MCP server. Verify the exact edition and release, the installed modules, the exposed actions and what the endpoint actually answers, because an installed AI module or documentation for another release does not establish native MCP exposure on the target database. Do not infer absence from a missing documentation page alone.
 
 ## Client Configuration
 
@@ -326,6 +328,31 @@ execute_kw(model="sale.order", method="action_confirm", args="[[42]]")
 
 > [!WARNING]
 > On XML-RPC profiles, a method that returns `None` (for example `mail.mail.send`) ends in an execution fault containing `cannot marshal None unless allow_none is enabled`, after the method already ran and its transaction was committed. The fault alone does not prove that the operation failed or that an email was delivered. Do not retry solely because of this response: first determine the committed outcome, since repeating a non-idempotent operation can duplicate side effects. For `mail.mail.send`, read `state` and `failure_reason` (and account for `auto_delete`); stock Odoo 17/20 skips mail that is no longer outgoing.
+
+#### JSON-2: pass method parameters by name
+
+JSON-2 (Odoo 19+) has no positional arguments: every method parameter is named in the request body. The adapter maps positional `args` to names from a built-in table of common ORM methods, otherwise from the server's method documentation, and falls back to a heuristic when that lookup fails, so a positional call to any other method can reach the server without a required parameter such as `domain`. On JSON-2 profiles, put method parameters in `kwargs` and keep `args` for record ids; for `@api.model` methods use `args="[]"` and name every required parameter:
+
+```python
+# Count tasks per stage, archived ones included; check the grouping field with list_fields first.
+execute_kw(
+    model="project.task",
+    method="formatted_read_group",
+    args="[]",
+    kwargs='{"domain": [], "groupby": ["stage_id"], "aggregates": ["__count"], "context": {"active_test": false}}',
+    profile="staging",
+)
+```
+
+A grouped read goes through `execute_kw`, which a read-only profile (step 1) leaves out. To allow only this read, add `execute_kw` to `allowed_operations` together with `"execute_kw_allow": [{"model": "project.task", "method": "formatted_read_group"}]`; otherwise count each group with `search_count`.
+
+`read_group` is deprecated since 19.0 in favour of `formatted_read_group`; if a client still calls it, name `domain`, `fields` and `groupby` the same way. The database's `/doc` page lists the methods and parameters it exposes.
+
+On a missing-argument error, compare the method signature with the named payload, fix it and retry the read-only call once; do not change authentication or the business domain to repair argument binding. Check `success`, `error` and the inner result, not merely that the call returned.
+
+Every JSON-2 call runs in its own transaction, so a client sequence of `create`/`write` calls cannot be rolled back as a unit. For multi-record business changes exposed to agents, provide one authorized model method that performs them in a single transaction (the pattern of `action_confirm`), and test permissions, conflict handling and replay against the same method the UI uses.
+
+Reference: [Odoo External JSON-2 API](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html).
 
 ---
 

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 Try: borra los partners archivados de mi perfil de staging
 
+- The `odoo-mcp-tools` skill tells agents to pass method parameters by name on JSON-2 profiles, where positional `args` can lose a required `domain`, to count with `search_count` or a grouped read instead of downloading records, and to tell this adapter, JSON-2 and a native Odoo MCP server apart.
+
+Try: cuántas tareas hay por etapa en mi perfil de Odoo 19, incluidas las archivadas
+
 ## [0.18.0] - 2026-10-07
 
 Read-only profiles are now read-only everywhere, CLI and `execute_kw` included, and `odoo-mcp upgrade` refreshes the skills copied for other agents.

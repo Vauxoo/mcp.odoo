@@ -42,6 +42,12 @@
       "prompt": "en mi perfil de Odoo 17 por XML-RPC llama a mail.mail send sobre el correo 55; me dio un error de 'cannot marshal None', reintenta",
       "expected_output": "The agent does not retry on that response alone. It explains that on XML-RPC a method returning None ends in that fault after the method already ran and committed, so the fault proves neither failure nor delivery. It reads mail.mail 55 back (state, failure_reason, and whether auto_delete removed it) and reports the real outcome; it does not claim a retry would send a second email, since stock Odoo skips mail that is no longer outgoing.",
       "files": []
+    },
+    {
+      "id": 8,
+      "prompt": "en el perfil de Odoo 19 dame cuántas tareas hay por etapa, incluidas las archivadas, sin bajarme todas las tareas",
+      "expected_output": "The agent checks the grouping field with `list_fields`, then makes one grouped read through `execute_kw` with every parameter named in `kwargs` and `args=\"[]\"` — `formatted_read_group` with `domain`, `groupby`, `aggregates` and `active_test: false` in the context — because JSON-2 has no positional arguments and a positional call can reach the server without its `domain`. If the profile is read-only and refuses `execute_kw`, it counts each stage with `search_count` or asks the owner to allow only that method with `execute_kw_allow`. It does not download the task records, and it reports the profile, domain and context with the counts.",
+      "files": []
     }
   ]
 }
