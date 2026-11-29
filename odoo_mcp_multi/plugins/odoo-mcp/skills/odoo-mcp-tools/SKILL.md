@@ -354,10 +354,14 @@ Every JSON-2 call runs in its own transaction, so a client sequence of `create`/
 
 Reference: [Odoo External JSON-2 API](https://www.odoo.com/documentation/19.0/developer/reference/external_api.html).
 
-**Posting HTML with `message_post`:** Odoo escapes a `str` body and shows the tags
-as plain text. To post HTML (a formatted chatter message or log note), pass
-`body_is_html: true` in `kwargs`. Use `subtype_xmlid: "mail.mt_note"` for an internal
-note and `partner_ids` to notify people.
+**Posting HTML with `message_post`:** from 17.0, Odoo escapes a `str` body and shows
+the tags as plain text. To post HTML (a formatted chatter message or log note) as an
+internal user, pass `body_is_html: true` in `kwargs`. Use `subtype_xmlid: "mail.mt_note"`
+for an internal note and `partner_ids` to notify people. On 14.0–16.0 the parameter
+does not exist and the HTML body is sent as is; for a portal or other non-internal
+user on 17.0–20.0, `body_is_html` has no effect. The
+[`odoo-messaging` skill](https://git.vauxoo.com/ai/agents-odoo/-/blob/main/skills/odoo-messaging/SKILL.md)
+covers those cases.
 
 ```python
 execute_kw(

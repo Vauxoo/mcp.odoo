@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The `odoo-mcp-tools` skill and the `execute_kw` tool description show how to post an HTML chatter message with `message_post` and `body_is_html`, scoped to internal users on 17.0 and later, and point to `odoo-messaging` for older versions and portal users.
+
+Try: publica una nota interna con formato en la tarea 42 por el MCP
+
 - The `odoo-mcp-tools` and `odoo-mcp-cli` skills check that a profile points to the database the user named and start new targets read-only, preview and confirm before `unlink` and read the ids back afterwards, and warn that on XML-RPC a method returning `None` faults after it already ran, so it must not be retried.
 
 Try: borra los partners archivados de mi perfil de staging

@@ -336,7 +336,7 @@ def execute_kw(
         - Post an HTML (formatted) message: model='project.task', method='message_post',
           args='[[record_id]]', kwargs='{"body": "<p>Hi</p>", "body_is_html": true,
           "subtype_xmlid": "mail.mt_note"}'
-          (body_is_html keeps the HTML; without it it is escaped to plain text)
+          (17.0+, internal user: body_is_html keeps the HTML; without it it is escaped)
     """
     denied = _check_permission("execute_kw", profile, model=model, method=method)
     if denied:
