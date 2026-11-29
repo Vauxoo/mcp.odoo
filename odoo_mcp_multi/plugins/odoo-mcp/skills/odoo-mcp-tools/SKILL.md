@@ -1,7 +1,7 @@
 ---
 name: "odoo-mcp-tools"
 description: "Use this skill when you need to query, create, update, delete, export, or import records in any Odoo instance via MCP tools. Triggers on: 'search records', 'create record', 'update partner', 'delete record', 'unlink record', 'export data', 'import records', 'execute method', 'list models', 'list fields', 'get version', 'list profiles', 'odoo mcp tools'."
-last_validated: 2026-09-25
+last_validated: 2026-11-28
 ---
 
 # Odoo MCP Tools Reference
@@ -18,7 +18,7 @@ Use this skill when interacting with any Odoo instance via an MCP client
 
 ## Steps
 
-1. Call `list_available_profiles` to discover which Odoo environments are available.
+1. Call `list_available_profiles` and check that the chosen profile's `url` and `database` are the database the user named. Never substitute a profile for another database, or credentials from an earlier session. If no profile matches, ask the owner to add one (`odoo-mcp add-profile`; the API key is typed at the prompt, never pasted into the conversation). Configure a new target as read-only first, with `profiles.json`: `"permissions": {"mode": "granular", "allowed_operations": ["search_read", "search_count", "list_models", "list_fields"]}` in (`execute_kw` stays out because it can call any method), and allow writes only for the operation the user authorized.
 2. Use the `profile` parameter in any tool call to target a specific environment.
 3. If unsure of the model name, use `list_models` to search. If unsure of field names, use `list_fields`.
 4. Send calls that depend on each other one at a time, never in the same parallel batch (see Concurrent Tool Calls).
@@ -237,6 +237,8 @@ write(model="res.partner", ids="[1, 2]", values='{"phone": "+52 555 1234"}', pro
 
 ### `unlink` — Delete Records
 
+Deleting is irreversible. First read the exact records (`search_read` on those ids with the identifying fields) and the records that depend on them; on a model with an `active` field add `('active', 'in', [True, False])` to the domain, because these reads take no context and otherwise skip archived records. A deleted `res.users` leaves its `res.partner` behind (`partner_id` is `ondelete='restrict'`). Show the list and get confirmation. Archive (`active=False`) when the record has business history. After the call, read the same ids back (archived ones included) and report what you observe. On a read-only profile `unlink` is refused before any request: report the refusal, and never say the records were deleted.
+
 | Parameter | Type | Default | Description |
 |-----------|------|---------|-------------|
 | `model` | string | *(required)* | Model name |
@@ -321,6 +323,9 @@ import_records(
 ```python
 execute_kw(model="sale.order", method="action_confirm", args="[[42]]")
 ```
+
+> [!WARNING]
+> On XML-RPC profiles, a method that returns `None` (for example `mail.mail.send`) ends in an execution fault containing `cannot marshal None unless allow_none is enabled`, after the method already ran and its transaction was committed. The fault alone does not prove that the operation failed or that an email was delivered. Do not retry solely because of this response: first determine the committed outcome, since repeating a non-idempotent operation can duplicate side effects. For `mail.mail.send`, read `state` and `failure_reason` (and account for `auto_delete`); stock Odoo 17/20 skips mail that is no longer outgoing.
 
 ---
 

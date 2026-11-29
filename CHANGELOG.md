@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The `odoo-mcp-tools` and `odoo-mcp-cli` skills check that a profile points to the database the user named and start new targets read-only, preview and confirm before `unlink` and read the ids back afterwards, and warn that on XML-RPC a method returning `None` faults after it already ran, so it must not be retried.
+
+Try: borra los partners archivados de mi perfil de staging
+
 ## [0.18.0] - 2026-10-07
 
 Read-only profiles are now read-only everywhere, CLI and `execute_kw` included, and `odoo-mcp upgrade` refreshes the skills copied for other agents.

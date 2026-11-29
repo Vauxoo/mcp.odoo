@@ -36,6 +36,12 @@
       "prompt": "quiero que el odoo-mcp compartido arranque solo cuando prendo la compu, lo instalé con uv tool en ubuntu",
       "expected_output": "The agent runs `odoo-mcp service install` (optionally with `--port`/`-p`) instead of writing a systemd unit by hand, and explains that it creates a systemd user unit that runs the uv tool environment's own interpreter, starts it and prints the `claude mcp add` command with the token header, which the agent relays without printing the token. It mentions `loginctl enable-linger $USER` so the service keeps running outside a login session, `odoo-mcp service status` to check it, and that `odoo-mcp service install` must be run again after `odoo-mcp upgrade` to restart on the new version. It does not suggest sudo or a system-wide unit.",
       "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "delete all archived partners in prod from the terminal",
+      "expected_output": "The agent checks that the prod profile's URL and database are the database the user named, takes one bounded search-read snapshot (checking success, total and has_more, and paging or limiting the authorized batch), previews that snapshot and its dependents, and asks for confirmation for those exact ids before running unlink, suggesting archiving instead for partners with business history. It passes only the saved ids to unlink and never searches the domain again after confirmation. After unlink it reads every saved id back with ('active', 'in', [True, False]) in the domain and reports only what it observed. If the profile is read-only, it reports the refusal and never says the records were deleted.",
+      "files": []
     }
   ]
 }

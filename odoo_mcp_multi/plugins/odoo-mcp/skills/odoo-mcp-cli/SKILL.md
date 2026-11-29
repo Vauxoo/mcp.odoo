@@ -1,7 +1,7 @@
 ---
 name: "odoo-mcp-cli"
 description: "Use this skill when you need to manage Odoo profiles or run data operations directly from the terminal using the odoo-mcp CLI. Triggers on: 'add profile', 'list profiles', 'test connection', 'search records cli', 'export records', 'import records cli', 'run mcp server', 'shared mcp server', 'mcp over http', 'odoo-mcp command', 'delete records cli', 'unlink records'."
-last_validated: 2026-09-25
+last_validated: 2026-11-28
 ---
 
 # Odoo MCP CLI Commands Reference
@@ -19,7 +19,7 @@ pipeable with tools like `jq`.
 ## Steps
 
 1. Add a profile: `odoo-mcp add-profile` (interactive) or supply flags directly.
-2. Test the connection: `odoo-mcp test -p <profile>`.
+2. Test the connection: `odoo-mcp test -p <profile>`, and check that the profile's URL and database (`odoo-mcp list-profiles`) are the database the user named. Never substitute a profile for another database, or credentials from an earlier session; if none matches, ask the owner to add one. Configure a new target as read-only first, with `profiles.json`: `"permissions": {"mode": "granular", "allowed_operations": ["search_read", "search_count", "list_models", "list_fields"]}`, and allow writes only for the operation the user authorized.
 3. Run any data operation using the commands below. Use `--profile / -p` to target a specific environment.
 4. Pipe output through `jq` for further processing.
 
@@ -284,6 +284,8 @@ odoo-mcp write -m res.partner \
 
 ### `unlink` — Delete Records
 
+Deleting is irreversible. First read the exact records (`search-read` on those ids with the identifying fields) and the records that depend on them; on a model with an `active` field add `('active', 'in', [True, False])` to the domain, because these reads take no context and otherwise skip archived records. A deleted `res.users` leaves its `res.partner` behind (`partner_id` is `ondelete='restrict'`). Show the list and get confirmation. Archive (`active=False`) when the record has business history. After the call, read the same ids back (archived ones included) and report what you observe. On a read-only profile `unlink` is refused before any request: report the refusal, and never say the records were deleted.
+
 ```bash
 odoo-mcp unlink -m res.partner \
   --ids "10,11,12" \
@@ -489,9 +491,22 @@ odoo-mcp execute-kw -m sale.order --method action_confirm --args "[$ORDERS]" -p 
 
 **Action:**
 
+Capture a bounded snapshot of records and their IDs first; check `success`, `total` and `has_more`, page or explicitly limit the authorized scope, preview that same snapshot and its dependents, obtain confirmation for those exact IDs, and pass only those saved IDs to `unlink`. Never rebuild the ID list from the domain after confirmation. Read back the complete saved ID set, including inactive records, with pagination; do not infer deletion from a truncated or failed read.
+
 ```bash
-IDS=$(odoo-mcp search-read -m res.partner -d "[('active','=',False)]" -f "id" -p prod | jq '[.records[].id]')
+DOMAIN="[('active','=',False)]"
+# One snapshot: the preview and the ids to delete both come from this file.
+odoo-mcp search-read -m res.partner -d "$DOMAIN" -f "id,name,email" -l 500 -p prod > snapshot.json
+jq -e '.success != false and has("records")' snapshot.json > /dev/null || exit 1
+jq -r '"total=\(.total) has_more=\(.has_more)"' snapshot.json
+# has_more=true: page with --offset, or say that only this batch is authorized.
+jq -r '.records[] | [.id, .name, .email] | @tsv' snapshot.json
+IDS=$(jq -c '[.records[].id]' snapshot.json)
+# Show the snapshot and its dependents, get confirmation for exactly $IDS, and
+# archive instead when a partner has business history. Stop if the authorized set changes.
 odoo-mcp unlink -m res.partner -i "$IDS" -p prod
+# Read back every saved id, archived included; report only the ids that no longer come back.
+odoo-mcp search-read -m res.partner -d "[('id','in',$IDS),('active','in',[True,False])]" -f "id,name" -l 500 -p prod
 ```
 
 ### Example 5: One server for many sessions

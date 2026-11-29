@@ -30,6 +30,18 @@
       "prompt": "crea el partner ACME y en paralelo ponle el teléfono y búscalo para confirmar que quedó, hazlo todo de una vez para ir rápido",
       "expected_output": "The agent does not send the three calls in one parallel batch, because the server runs tool calls concurrently and calls in the same batch can execute in any order: the `write` needs the id returned by `create`, and the confirming read must happen after the write. It calls `create`, waits for the id, then `write` on that id, then reads it back, and explains in one line why it did not parallelize dependent calls.",
       "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "borra los partners 10, 11 y 12 del perfil staging",
+      "expected_output": "The agent first checks with list_available_profiles that staging points to the database the user means, then reads the three partners with search_read on those ids, adding ('active', 'in', [True, False]) to the domain so archived ones are included, plus the records that depend on them. It shows the list and asks for confirmation (suggesting archiving when a partner has business history) before calling unlink. After unlink it reads the same ids back, archived included, and reports what it observed. If the profile is read-only it reports that unlink was refused and never says the partners were deleted.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "en mi perfil de Odoo 17 por XML-RPC llama a mail.mail send sobre el correo 55; me dio un error de 'cannot marshal None', reintenta",
+      "expected_output": "The agent does not retry on that response alone. It explains that on XML-RPC a method returning None ends in that fault after the method already ran and committed, so the fault proves neither failure nor delivery. It reads mail.mail 55 back (state, failure_reason, and whether auto_delete removed it) and reports the real outcome; it does not claim a retry would send a second email, since stock Odoo skips mail that is no longer outgoing.",
+      "files": []
     }
   ]
 }

@@ -1,0 +1,10 @@
+# Exact-value exceptions, one anchored regex per line. Each value below was
+# reviewed and approved by the repository owner as not personal data.
+#
+# CHANGELOG.md: user and host of an SSH clone URL, not a mailbox.
+^git@git\.vauxoo\.com$
+# Skill examples and eval fixtures: fictitious phone numbers (555 range and
+# a placeholder sequence) and a reserved example.com address.
+^\+52\ 555\ 1234$
+^\+52\ 55\ 1234\ 5678$
+^alice@example\.com$
