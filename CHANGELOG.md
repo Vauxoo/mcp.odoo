@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-11-29
+
 - The `odoo-mcp-tools` skill and the `execute_kw` tool description show how to post an HTML chatter message with `message_post` and `body_is_html`, scoped to internal users on 17.0 and later, and point to `odoo-messaging` for older versions and portal users.
 
 Try: publica una nota interna con formato en la tarea 42 por el MCP
