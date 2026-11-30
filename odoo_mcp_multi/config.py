@@ -32,6 +32,7 @@ class Operation(str, Enum):
     LIST_MODELS = "list_models"
     LIST_FIELDS = "list_fields"
     GET_FINANCIAL_REPORT = "get_financial_report"
+    STUDIO_EXPORT = "studio_export"
 
 
 # Operations that are always allowed regardless of permission mode.

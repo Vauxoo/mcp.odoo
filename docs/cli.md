@@ -200,6 +200,51 @@ odoo-mcp list-models --search partner -p prod
 odoo-mcp list-fields -m account.move -p prod
 ```
 
+### `studio-export`
+
+```bash
+# Ask before writing (terminal), or confirm with --yes in scripts
+odoo-mcp studio-export -p prod -o customizations.zip
+odoo-mcp studio-export -p prod -o customizations.zip --yes
+```
+
+Saves the Odoo Studio customizations as a ZIP file. Odoo serves this archive
+from the `/web_studio/export` web controller, not over RPC, so the command opens
+a web session with the profile's password, downloads the archive, and closes the
+session. The result reports the path and the size; never the password or the
+session cookie. Error messages are fixed text with secrets redacted: Odoo's
+response bodies and headers are never quoted. While it runs, every DEBUG and
+INFO log record of the process is dropped (`logging.disable`), because those
+records of the HTTP stack carry request data such as the session cookie, also
+when a single child logger is set to DEBUG; the previous setting is restored
+afterwards.
+
+- **Writes transient records.** The controller needs a `studio.export.wizard`
+  id. Creating it makes Odoo fill it with `studio.export.wizard.data` rows, one
+  per Studio record to export. The command deletes the wizard and exactly those
+  rows after the download, and reports `leftover_wizard_id` or
+  `leftover_wizard_data_ids` (also on stderr when the export fails) if a
+  deletion fails. A `granular` profile needs `studio_export` in
+  `allowed_operations`.
+- **Refuses a database without Studio customizations.** When the
+  `studio_customization` module does not exist, Studio holds nothing to export
+  and the controller would create that module, so the command stops before any
+  write.
+- **Needs a password.** Odoo checks the web login as interactive and accepts
+  only the user's password there; an API key that works for JSON-2 is refused.
+  API-key-only profiles are rejected before anything is written.
+- **Needs an administrator without two-factor login.** The controller answers
+  403 to users without administrator rights. A two-factor login opens only a
+  pre-login session, which grants no access and expires on the server; the
+  result says so.
+- **Reports the session close.** If Odoo does not confirm that the web session
+  was destroyed, the result carries a `warning` instead of claiming it closed.
+- **Atomic output.** An expired session answers with the HTML login page; the
+  command refuses anything that is not a ZIP and leaves no file behind.
+
+It is a CLI command and not an MCP tool on purpose: over `serve`, a tool would
+write the archive on the server's disk, not the caller's.
+
 ---
 
 ## Plugins & Skills

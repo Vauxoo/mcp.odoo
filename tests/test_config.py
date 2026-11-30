@@ -642,6 +642,7 @@ def test_operation_enum_completeness():
         "list_models",
         "list_fields",
         "get_financial_report",
+        "studio_export",
     }
     actual = {op.value for op in Operation}
     assert actual == expected

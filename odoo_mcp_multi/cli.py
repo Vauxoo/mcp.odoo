@@ -33,6 +33,7 @@ from odoo_mcp_multi.config import (
     get_profile,
     list_profiles,
     remove_profile,
+    resolve_profile,
     set_default_profile,
 )
 from odoo_mcp_multi.exceptions import OdooConnectionError
@@ -52,6 +53,8 @@ from odoo_mcp_multi.operations import (
     op_unlink,
     op_write,
 )
+from odoo_mcp_multi.studio_export import op_studio_export
+from odoo_mcp_multi.studio_export import resolution_error as studio_resolution_error
 
 
 def _echo_pagination_header(data: dict) -> None:
@@ -1646,6 +1649,61 @@ def cmd_get_financial_report(report, date_from, date_to, date_filter, fmt, profi
             company_ids=company_ids,
         )
     )
+
+
+@main.command("studio-export")
+@click.option("--output", "-o", default="customizations.zip", show_default=True, help="Path of the ZIP file to write")
+@click.option("--profile", "-p", default=None, help="Profile name to use")
+@click.option(
+    "--yes",
+    is_flag=True,
+    default=False,
+    help="Skip the confirmation. Required when there is no terminal, because the export writes to the database.",
+)
+def cmd_studio_export(output, profile, yes) -> None:
+    """Download the Odoo Studio customizations as a ZIP file.
+
+    Odoo serves this archive to a web session, not over RPC, so the command
+    logs in with the profile's password (an API key cannot open a web
+    session) and needs an administrator user without two-factor login.
+
+    NOT READ-ONLY: it creates one studio.export.wizard record, which Odoo
+    fills with transient studio.export.wizard.data rows, and deletes the
+    wizard and those rows once the download ends. A database without the
+    studio_customization module is refused before any write. No business data
+    is written.
+    """
+    if not yes:
+        try:
+            target = resolve_profile(profile)
+        except Exception as exc:  # noqa: BLE001 - never echo a malformed profile's values
+            click.echo(f"ERROR: {studio_resolution_error(profile, exc)}", err=True)
+            raise SystemExit(1) from None
+        if not sys.stdin.isatty():
+            click.echo(
+                "ERROR: studio-export writes a studio.export.wizard record; pass --yes to confirm "
+                "when running without a terminal.",
+                err=True,
+            )
+            raise SystemExit(1)
+        click.echo(
+            f"This creates one studio.export.wizard record on '{target.database}' ({target.url}), "
+            "plus the transient studio.export.wizard.data rows Odoo fills it with, and deletes "
+            "them after the download. No business data is modified.",
+            err=True,
+        )
+        if not click.confirm("Continue?", default=False, err=True):
+            click.echo("Aborted: nothing was written.", err=True)
+            raise SystemExit(1)
+    result = op_studio_export(output=output, profile=profile)
+    if result.get("success") is False:
+        # _output() prints only the error; keep the cleanup facts visible.
+        if result.get("warning"):
+            click.echo(f"WARNING: {result['warning']}", err=True)
+        leftovers = {k: result[k] for k in ("leftover_wizard_id", "leftover_wizard_data_ids") if k in result}
+        if leftovers:
+            click.echo(f"LEFTOVER: {json.dumps(leftovers)}", err=True)
+    _output(result)
 
 
 @main.command("upgrade")

@@ -7,9 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+`odoo-mcp studio-export` saves a database's Odoo Studio customizations as a ZIP file. The archive comes from Odoo's `/web_studio/export` web controller, which RPC cannot reach, so the command opens a web session with the profile's password inside the package, deletes the temporary wizard records Odoo creates for it, and never writes a partial or HTML file. Its errors never carry the password, an API key or the session cookie. Scripts that imported the package to read the password can call the command instead.
+
+Try: descarga las personalizaciones de Studio de mi perfil de staging
+
+`read_group` totals and breaks down records on the server, one row per group, with the same answer on Odoo 17, 18 and 19+, and every tool parameter now carries its description in the input schema.
+
+Try: suma el total facturado por cliente este año sin bajar las facturas
+
 ### Added
 
 - `read_group` tool and `odoo-mcp read-group` command: totals and breakdowns computed by Odoo, one row per group, with the same keys on 17, 18 and 19+: each groupby spec, each aggregate under its `field:agg` name, and `__count`, the records in the group. Several aggregates of one field (`amount_total:sum,amount_total:avg`) keep their own values on every version, and `having` filters the groups on 19+. From !76 by Manuel Gómez.
+- `odoo-mcp studio-export --output <file> [--yes]` and the `studio_export` operation for `granular` profiles. API-key-only profiles, and databases without a `studio_customization` module, are refused before any write: Odoo accepts only a password for a web login, and its export controller would create that module.
 
 ### Security
 

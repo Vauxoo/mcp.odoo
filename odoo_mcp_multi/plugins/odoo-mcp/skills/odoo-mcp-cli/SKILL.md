@@ -426,6 +426,28 @@ odoo-mcp list-fields -m account.move -p prod
 
 ---
 
+### `studio-export` — Download Studio Customizations
+
+```bash
+odoo-mcp studio-export -p <profile> -o customizations.zip --yes
+```
+
+| Flag | Short | Description |
+|------|-------|-------------|
+| `--output` | `-o` | ZIP file to write (default `customizations.zip`); written atomically |
+| `--yes` | | Confirm the write; required without a terminal |
+
+Odoo builds this archive in the `/web_studio/export` web controller, not in an RPC method, so `execute-kw` cannot return it. The command opens a web session with the profile's password, downloads the archive and closes the session; the password never leaves the package.
+
+- It is not read-only: it creates one `studio.export.wizard` record, which Odoo fills with transient `studio.export.wizard.data` rows, and deletes the wizard and those rows after the download. Say so and name the database before running it. A `granular` profile needs `studio_export` in `allowed_operations`.
+- A database without the `studio_customization` module is refused before any write: Studio holds nothing to export there, and the export controller would create that module.
+- The profile needs a password. Odoo accepts an API key for RPC but not for a web login, so an API-key-only profile is refused before anything is written.
+- The user must have administrator rights and must not have two-factor login enabled, or Odoo opens no full session.
+- If the result carries `leftover_wizard_id` or `leftover_wizard_data_ids`, those records could not be deleted: report the ids. On a failed export the CLI prints them on stderr.
+- Report any `warning` as it is, for example a web session that Odoo did not confirm as closed.
+
+---
+
 ## Agent-Optimized Usage
 
 The `--format` / `-F` flag changes how output is written to stdout:
