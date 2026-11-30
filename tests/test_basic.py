@@ -16,7 +16,7 @@ def test_imports():
 
 def test_version():
     """Verify that the package has a version."""
-    assert __version__ == "0.19.0"
+    assert __version__ == "0.20.0"
 
 
 REPO_ROOT = Path(__file__).parent.parent

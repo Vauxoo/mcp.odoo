@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-11-30
+
 `odoo-mcp studio-export` saves a database's Odoo Studio customizations as a ZIP file. The archive comes from Odoo's `/web_studio/export` web controller, which RPC cannot reach, so the command opens a web session with the profile's password inside the package, deletes the temporary wizard records Odoo creates for it, and never writes a partial or HTML file. Its errors never carry the password, an API key or the session cookie. Scripts that imported the package to read the password can call the command instead.
 
 Try: descarga las personalizaciones de Studio de mi perfil de staging
