@@ -653,7 +653,8 @@ def op_read_group(
     Odoo 19 deprecated ``read_group`` in favour of ``formatted_read_group``;
     the right one is called for the server's version and the rows come back
     with the same keys either way: each ``groupby`` spec, each aggregate as
-    ``field:agg``, and ``__count``.
+    ``field:agg``, and ``__count`` (the number of records in the group),
+    which every row carries even when it was not asked for.
 
     Args:
         model: Model name (e.g., 'account.move')
@@ -685,7 +686,11 @@ def op_read_group(
         }
 
     groupby_specs = parse_fields(groupby)
-    aggregate_specs = parse_fields(aggregates) or ["__count"]
+    # Same spec twice would be one column anyway; keep the first position.
+    aggregate_specs = list(dict.fromkeys(parse_fields(aggregates) or ["__count"]))
+    if "__count" not in aggregate_specs:
+        aggregate_specs.append("__count")
+    legacy_aliases = _legacy_aggregate_aliases(aggregate_specs)
     try:
         client = _get_client(profile)
         parsed_domain = parse_domain(domain)
@@ -719,7 +724,7 @@ def op_read_group(
                 [],
                 {
                     "domain": parsed_domain,
-                    "fields": [spec for spec in aggregate_specs if spec != "__count"],
+                    "fields": [f"{alias}:{_legacy_spec(spec)}" for spec, alias in legacy_aliases.items()],
                     "groupby": groupby_specs,
                     "offset": offset,
                     "limit": limit,
@@ -730,7 +735,8 @@ def op_read_group(
     except Exception as exc:
         return {"success": False, "error": f"read_group on '{model}' failed: {exc}"}
 
-    groups = [_group_row(row, groupby_specs, aggregate_specs) for row in rows]
+    names = {} if major >= 19 else legacy_aliases
+    groups = [_group_row(row, groupby_specs, aggregate_specs, names) for row in rows]
     envelope = {
         "count": len(groups),
         "limit": limit,
@@ -760,23 +766,43 @@ def _server_major(client: Any) -> int:
         return 0
 
 
-def _group_row(row: dict, groupby_specs: list[str], aggregate_specs: list[str]) -> dict:
+def _legacy_aggregate_aliases(aggregate_specs: list[str]) -> dict[str, str]:
+    """A unique result name for each aggregate sent to the legacy ``read_group``.
+
+    The ``read_group`` of 17/18 keys its aggregates by name, and ``field:agg``
+    is named after the field: ``amount:sum`` and ``amount:avg`` would share
+    ``amount`` and the second would overwrite the first before the SQL runs. A
+    groupby on the same field would collide too. ``name:agg(field)`` gives
+    each one its own name. ``__count`` comes back on its own under that key.
+    """
+    specs = [spec for spec in aggregate_specs if spec != "__count"]
+    return {spec: f"__mcp_agg_{index}" for index, spec in enumerate(specs)}
+
+
+def _legacy_spec(spec: str) -> str:
+    """``field:agg`` as the ``agg(field)`` part of a legacy aliased spec."""
+    field_name, _, aggregator = spec.partition(":")
+    if not aggregator:
+        raise ValueError(f"Aggregate '{spec}' needs a function, as 'field:agg' (e.g., 'amount_total:sum').")
+    return f"{aggregator}({field_name})"
+
+
+def _group_row(
+    row: dict, groupby_specs: list[str], aggregate_specs: list[str], names: Optional[dict[str, str]] = None
+) -> dict:
     """Keep what was asked for in a read_group row, under the same keys on every version.
 
     Odoo adds per-group helpers (``__domain``, ``__extra_domain``, ``__range``...)
-    that cost more tokens than the figures, and ``read_group`` names an
-    aggregate after its field (``amount``) where ``formatted_read_group``
-    keeps the spec (``amount:sum``).
+    that cost more tokens than the figures. ``names`` maps each aggregate spec
+    to the key the server answered it under (the legacy aliases); without it the
+    key is the spec itself, as ``formatted_read_group`` returns it.
     """
+    names = names or {}
     clean = {spec: row[spec] for spec in groupby_specs if spec in row}
     for spec in aggregate_specs:
-        field_name = spec.split(":")[0]
-        if spec in row:
-            clean[spec] = row[spec]
-        elif field_name in row and field_name not in groupby_specs:
-            clean[spec] = row[field_name]
-    if "__count" in row:
-        clean["__count"] = row["__count"]
+        key = names.get(spec, spec)
+        if key in row:
+            clean[spec] = row[key]
     return clean
 
 

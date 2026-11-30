@@ -206,8 +206,8 @@ def read_group(
             field, with day, week, month, quarter or year (e.g., "partner_id" or "date:month,state").
             Empty returns a single row with the totals.
         aggregates: Comma-separated aggregates as 'field:agg' (sum, avg, min, max, count, count_distinct)
-            and/or '__count' for the number of records (e.g., "amount_total:sum,__count"). Only stored
-            fields can be aggregated. Default: '__count'.
+            and/or '__count' for the number of records (e.g., "amount_total:sum,__count"). Every
+            aggregate needs its function. Only stored fields can be aggregated. Default: '__count'.
         domain: Search domain as string (e.g., "[('state', '=', 'posted')]") or list
         having: Domain over the aggregates, to keep only some groups (e.g., "[('amount_total:sum', '>', 1000)]").
             Its fields must be among `aggregates`. Odoo 19+ only.
@@ -220,7 +220,8 @@ def read_group(
     Returns:
         JSON with one row per group under 'groups' (json), 'headers'+'rows' (compact) or 'data'
         (table/html/csv), plus count, limit, offset, has_more and next_offset. Each row carries the
-        groupby specs, the aggregates under their 'field:agg' name, and '__count'.
+        groupby specs, the aggregates under their 'field:agg' name, and '__count' (records in the
+        group, always present).
     """
     denied = _check_permission("search_read", profile)
     if denied:

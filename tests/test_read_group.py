@@ -6,6 +6,7 @@ read, gated by ``search_read``, also when reached through execute_kw.
 """
 
 import json
+import re
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -79,7 +80,7 @@ def test_older_servers_use_read_group_with_the_same_row_keys(mock_get_client, ve
         [
             {
                 "partner_id": [7, "Azure"],
-                "amount": 30.0,
+                "__mcp_agg_0": 30.0,
                 "__count": 2,
                 "__domain": [("partner_id", "=", 7)],
                 "__range": {},
@@ -97,7 +98,7 @@ def test_older_servers_use_read_group_with_the_same_row_keys(mock_get_client, ve
         [],
         {
             "domain": [("state", "=", "posted")],
-            "fields": ["amount:sum"],
+            "fields": ["__mcp_agg_0:sum(amount)"],
             "groupby": ["partner_id"],
             "offset": 0,
             "limit": 80,
@@ -106,6 +107,144 @@ def test_older_servers_use_read_group_with_the_same_row_keys(mock_get_client, ve
         },
     )
     assert result["groups"] == [{"partner_id": [7, "Azure"], "amount:sum": 30.0, "__count": 2}]
+
+
+# --- Fake servers that aggregate like Odoo does --------------------------------
+#
+# Records are aggregated for real, so a request that Odoo would answer wrongly
+# gives a wrong number here too. The legacy fake keys its aggregates by result
+# name exactly as the read_group compatibility layer of 17.0/18.0 does
+# (models.py, "annoted_aggregates"): two specs with the same name collapse
+# into one. The modern fake returns only the aggregates it was asked for, as
+# formatted_read_group does on 19.0/20.0.
+
+RECORDS = [
+    {"state": "draft", "partner_id": 7, "amount": 10.0},
+    {"state": "draft", "partner_id": 8, "amount": 20.0},
+    {"state": "posted", "partner_id": 7, "amount": 5.0},
+]
+REGEX_FIELD_AGG = re.compile(r"(\w+)(?::(\w+)(?:\((\w+)\))?)?")
+
+
+def _aggregate(records, spec):
+    if spec == "__count":
+        return len(records)
+    field_name, aggregator = spec.split(":")
+    values = [r[field_name] for r in records]
+    return {
+        "sum": sum(values),
+        "avg": sum(values) / len(values),
+        "max": max(values),
+        "min": min(values),
+        "count": len(values),
+        "count_distinct": len(set(values)),
+    }[aggregator]
+
+
+def _groups(groupby):
+    keys = []
+    for record in RECORDS:
+        key = tuple(record[g] for g in groupby)
+        if key not in keys:
+            keys.append(key)
+    return [(key, [r for r in RECORDS if tuple(r[g] for g in groupby) == key]) for key in keys]
+
+
+def _fake_server(version):
+    def execute_kw(model, method, args, kwargs):
+        groupby = kwargs["groupby"]
+        rows = []
+        if method == "formatted_read_group":
+            for key, records in _groups(groupby):
+                row = dict(zip(groupby, key))
+                row.update({spec: _aggregate(records, spec) for spec in kwargs["aggregates"]})
+                rows.append(row)
+            return rows
+        assert method == "read_group"
+        annoted = {"__count": "__count"}
+        for spec in kwargs["fields"]:
+            name, func, fname = REGEX_FIELD_AGG.match(spec).groups()
+            annoted[name] = f"{fname}:{func}" if fname else f"{name}:{func}"
+        for key, records in _groups(groupby):
+            row = dict(zip(groupby, key))
+            row.update({name: _aggregate(records, agg) for name, agg in annoted.items()})
+            rows.append(row)
+        return rows
+
+    client = _client(version, [])
+    client.execute_kw.side_effect = execute_kw
+    return client
+
+
+ALL_VERSIONS = ["17.0", "18.0+e", "19.0+e", "20.0"]
+
+
+@pytest.mark.parametrize("version", ALL_VERSIONS)
+@pytest.mark.parametrize("aggregates", ["amount:sum,amount:avg", "amount:avg,amount:sum"])
+@patch("odoo_mcp_multi.operations._get_client")
+def test_several_aggregates_of_one_field_keep_their_own_values(mock_get_client, aggregates, version):
+    mock_get_client.return_value = _fake_server(version)
+
+    grouped = op_read_group("account.move", "state", aggregates)
+    total = op_read_group("account.move", "", aggregates)
+
+    assert grouped["groups"] == [
+        {"state": "draft", "amount:sum": 30.0, "amount:avg": 15.0, "__count": 2},
+        {"state": "posted", "amount:sum": 5.0, "amount:avg": 5.0, "__count": 1},
+    ]
+    assert total["groups"] == [{"amount:sum": 35.0, "amount:avg": 35.0 / 3, "__count": 3}]
+    assert list(grouped["groups"][0]) == ["state", *aggregates.split(","), "__count"]
+
+
+@pytest.mark.parametrize("version", ALL_VERSIONS)
+@patch("odoo_mcp_multi.operations._get_client")
+def test_a_field_can_be_group_key_and_aggregate(mock_get_client, version):
+    mock_get_client.return_value = _fake_server(version)
+
+    result = op_read_group("account.move", "partner_id", "partner_id:count,amount:max")
+
+    assert result["groups"] == [
+        {"partner_id": 7, "partner_id:count": 2, "amount:max": 10.0, "__count": 2},
+        {"partner_id": 8, "partner_id:count": 1, "amount:max": 20.0, "__count": 1},
+    ]
+
+
+@pytest.mark.parametrize("aggregates", ["amount:sum", "amount:sum,__count", "__count,amount:sum", ""])
+@patch("odoo_mcp_multi.operations._get_client")
+def test_every_version_returns_the_same_row_keys(mock_get_client, aggregates):
+    """__count is the records per group; the envelope's count is the groups."""
+    answers = {}
+    for version in ALL_VERSIONS:
+        mock_get_client.return_value = _fake_server(version)
+        answers[version] = op_read_group("account.move", "state", aggregates)
+
+    rows = [answer["groups"] for answer in answers.values()]
+    assert all(r == rows[0] for r in rows), answers
+    assert [g["__count"] for g in rows[0]] == [2, 1]
+    assert {answer["count"] for answer in answers.values()} == {2}
+    expected_keys = {"state", "__count"} | ({"amount:sum"} if aggregates else set())
+    assert all(set(group) == expected_keys for group in rows[0])
+
+
+@patch("odoo_mcp_multi.operations._get_client")
+def test_modern_servers_are_asked_for_the_count(mock_get_client):
+    client = _fake_server("19.0")
+    mock_get_client.return_value = client
+
+    op_read_group("account.move", "state", "amount:sum")
+
+    assert client.execute_kw.call_args.args[3]["aggregates"] == ["amount:sum", "__count"]
+
+
+@patch("odoo_mcp_multi.operations._get_client")
+def test_legacy_aggregate_without_a_function_is_refused_before_the_rpc(mock_get_client):
+    client = _fake_server("17.0")
+    mock_get_client.return_value = client
+
+    result = op_read_group("account.move", "state", "amount")
+
+    assert result["success"] is False and "'field:agg'" in result["error"]
+    client.execute_kw.assert_not_called()
 
 
 @patch("odoo_mcp_multi.operations._get_client")

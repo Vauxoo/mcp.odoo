@@ -119,7 +119,10 @@ read_group(model="account.move", groupby="partner_id", aggregates="amount_total:
 
 Each row carries the groupby specs, each aggregate under its `field:agg` name and
 `__count`, on Odoo 17, 18 and 19+ alike: the server's `formatted_read_group` is used
-on 19+ and `read_group` before. The value of a group is the server's own: a date
+on 19+ and `read_group` before. `__count` is the number of records in the group,
+whether asked for or not; the envelope's `count` is the number of groups. Several
+aggregates of one field (`amount_total:sum,amount_total:avg`) each keep their own
+value, and every aggregate needs its function: `amount_total` alone is refused. The value of a group is the server's own: a date
 group is a label on 17/18 (`"2026"`) and a `[start, label]` pair on 19+. Odoo does
 not report how many groups exist, so `has_more` is true when the page came back full.
 

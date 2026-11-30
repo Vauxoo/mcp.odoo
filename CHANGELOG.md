@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `read_group` tool and `odoo-mcp read-group` command: totals and breakdowns computed by Odoo, one row per group, with the same keys on 17, 18 and 19+: each groupby spec, each aggregate under its `field:agg` name, and `__count`, the records in the group. Several aggregates of one field (`amount_total:sum,amount_total:avg`) keep their own values on every version, and `having` filters the groups on 19+. From !76 by Manuel Gómez.
+
+### Security
+
+- `execute_kw` refuses `read_group` and `formatted_read_group` on a granular profile that does not allow `search_read`, unless `execute_kw_allow` lists the method: aggregating is reading.
+
 ### Changed
 
 - Every tool parameter now carries its description in the input schema. The text is read from the `Args:` block of the tool's docstring, so a client that shows or validates arguments one by one (the MCP inspector, a form, a model reading the schema) no longer gets 52 undescribed properties. Types, defaults and tool descriptions are unchanged.
