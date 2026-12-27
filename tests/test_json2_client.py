@@ -209,6 +209,19 @@ def test_json2_client_ids_in_body_for_write(httpx_mock, client):
 # ---------------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("response", [[42], 42])
+def test_create_returns_single_id(httpx_mock, client, response):
+    """A caller can use create()'s result as an ID without nesting lists."""
+    httpx_mock.add_response(method="POST", url=f"{BASE_URL}/json/2/res.partner/create", json=response)
+    assert client.create("res.partner", {"name": "New Partner"}) == 42
+
+
+def test_execute_kw_preserves_batch_create_ids(httpx_mock, client):
+    httpx_mock.add_response(method="POST", url=f"{BASE_URL}/json/2/res.partner/create", json=[42, 43])
+    vals = [{"name": "First"}, {"name": "Second"}]
+    assert client.execute_kw("res.partner", "create", args=[vals]) == [42, 43]
+
+
 def test_json2_client_create_no_ids_in_body(httpx_mock, client):
     """T10: For 'create' (@api.model), no ids in body, vals is the first arg."""
     httpx_mock.add_response(

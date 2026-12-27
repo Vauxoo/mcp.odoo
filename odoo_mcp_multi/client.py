@@ -316,7 +316,11 @@ class BaseOdooClient(ABC):
         Returns:
             ID of the newly created record
         """
-        return self.execute_kw(model, "create", [values], {})
+        result = self.execute_kw(model, "create", [values], {})
+        # Odoo 19 JSON-2 serializes a recordset as a list, even for one record.
+        if isinstance(result, list) and len(result) == 1:
+            return result[0]
+        return result
 
     def unlink(self, model: str, ids: list[int]) -> bool:
         """Delete records.
